@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARCHIVE — 編集ミーム保管庫</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#121317;
+    --surface:#1B1D23;
+    --surface-2:#23262E;
+    --line:#31343d;
+    --accent:#F2B84B;
+    --accent-2:#3E9C8C;
+    --text:#F3F1EA;
+    --text-dim:#9A9CA6;
+    --danger:#E8483B;
+    --radius:10px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'IBM Plex Mono', monospace;}
+  .display{font-family:'Space Grotesk', sans-serif;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important; animation:none !important;}
+  }
+
+  a{color:inherit;}
+  button{font-family:inherit; cursor:pointer;}
+
+  /* ---------- Header ---------- */
+  header{
+    padding:28px 32px 20px;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  .brand{display:flex; flex-direction:column; gap:6px;}
+  .brand .eyebrow{
+    font-size:11px;
+    letter-spacing:.18em;
+    color:var(--accent);
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .brand h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:30px;
+    letter-spacing:-0.01em;
+  }
+  .counter{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--text-dim);
+    letter-spacing:.05em;
+  }
+
+  .tabs{display:flex; gap:4px; background:var(--surface); padding:4px; border-radius:999px; border:1px solid var(--line);}
+  .tab-btn{
+    padding:9px 20px;
+    border:none;
+    background:transparent;
+    color:var(--text-dim);
+    border-radius:999px;
+    font-size:14px;
+    font-weight:600;
+    letter-spacing:.01em;
+    transition:background .15s, color .15s;
+  }
+  .tab-btn.active{background:var(--accent); color:#181818;}
+
+  /* ---------- Main ---------- */
+  main{padding:28px 32px 100px; max-width:1280px; margin:0 auto;}
+
+  .person-rail{
+    display:flex;
+    gap:8px;
+    overflow-x:auto;
+    padding-bottom:18px;
+    margin-bottom:20px;
+    border-bottom:1px dashed var(--line);
+  }
+  .person-chip{
+    flex:0 0 auto;
+    padding:8px 16px;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:8px 8px 0 0;
+    font-size:13px;
+    font-weight:600;
+    color:var(--text-dim);
+    white-space:nowrap;
+    position:relative;
+    top:1px;
+  }
+  .person-chip.active{
+    color:var(--text);
+    border-color:var(--accent-2);
+    border-bottom:1px solid var(--bg);
+    background:var(--surface-2);
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(210px,1fr));
+    gap:18px;
+  }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+    position:relative;
+    cursor:pointer;
+    transition:transform .15s ease, border-color .15s ease;
+  }
+  .card:hover{transform:translateY(-3px); border-color:var(--accent-2);}
+  .card:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  .thumb-wrap{
+    aspect-ratio:4/3;
+    background:#000;
+    overflow:hidden;
+    position:relative;
+  }
+  .thumb-wrap img, .thumb-wrap video{
+    width:100%; height:100%; object-fit:cover; display:block;
+  }
+  .label-tag{
+    position:absolute;
+    top:8px; left:8px;
+    background:var(--accent);
+    color:#181818;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    font-weight:500;
+    padding:3px 7px;
+    border-radius:3px;
+    letter-spacing:.04em;
+    transform:rotate(-2deg);
+  }
+  .label-tag.vid{background:var(--accent-2); color:#0d1f1c;}
+  .idx-tag{
+    position:absolute;
+    bottom:8px; right:8px;
+    background:rgba(0,0,0,.55);
+    color:var(--text);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    padding:3px 6px;
+    border-radius:3px;
+  }
+  .card-body{padding:10px 12px 12px;}
+  .card-title{font-size:13.5px; font-weight:600; line-height:1.3; margin-bottom:4px;}
+  .card-meta{font-size:11px; color:var(--text-dim); font-family:'IBM Plex Mono', monospace;}
+
+  .empty{
+    text-align:center;
+    padding:80px 20px;
+    color:var(--text-dim);
+  }
+  .empty .display{font-size:18px; color:var(--text); margin-bottom:8px;}
+
+  /* ---------- FAB ---------- */
+  .fab{
+    position:fixed; right:28px; bottom:28px;
+    background:var(--accent);
+    color:#181818;
+    border:none;
+    padding:15px 22px;
+    border-radius:999px;
+    font-weight:700;
+    font-size:14px;
+    display:flex; align-items:center; gap:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.4);
+    transition:transform .15s;
+  }
+  .fab:hover{transform:scale(1.04);}
+
+  /* ---------- Modal ---------- */
+  .overlay{
+    position:fixed; inset:0;
+    background:rgba(8,8,10,.78);
+    backdrop-filter:blur(2px);
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+    z-index:50;
+  }
+  .hidden{display:none !important;}
+  .modal{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:14px;
+    width:100%;
+    max-width:640px;
+    max-height:88vh;
+    overflow-y:auto;
+  }
+  .modal-header{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:18px 20px;
+    border-bottom:1px solid var(--line);
+  }
+  .modal-header h2{font-family:'Space Grotesk',sans-serif; font-size:17px;}
+  .close-btn{
+    background:none; border:none; color:var(--text-dim);
+    font-size:20px; line-height:1; padding:4px 8px;
+  }
+  .close-btn:hover{color:var(--text);}
+  .modal-body{padding:20px;}
+  .preview-media{width:100%; border-radius:8px; background:#000; margin-bottom:16px; max-height:60vh; object-fit:contain; display:block;}
+  .meta-row{display:flex; gap:16px; flex-wrap:wrap; margin-bottom:18px; font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--text-dim);}
+  .action-row{display:flex; gap:10px; flex-wrap:wrap;}
+  .btn{
+    padding:11px 18px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--surface-2);
+    color:var(--text);
+    font-weight:600;
+    font-size:13.5px;
+    display:inline-flex; align-items:center; gap:8px;
+  }
+  .btn.primary{background:var(--accent); color:#181818; border-color:var(--accent);}
+  .btn.danger{color:var(--danger); border-color:rgba(232,72,59,.3);}
+  .btn:hover{filter:brightness(1.08);}
+
+  /* Add form */
+  .field{margin-bottom:14px;}
+  .field label{display:block; font-size:12px; color:var(--text-dim); margin-bottom:6px; font-family:'IBM Plex Mono', monospace;}
+  .field input, .field select{
+    width:100%;
+    background:var(--surface-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    padding:10px 12px;
+    border-radius:7px;
+    font-size:14px;
+    font-family:'Inter',sans-serif;
+  }
+  .field input:focus, .field select:focus{outline:2px solid var(--accent); outline-offset:1px;}
+  .field-hint{font-size:11px; color:var(--text-dim); margin-top:5px;}
+  .form-actions{display:flex; gap:10px; margin-top:6px;}
+  .note{
+    font-size:12px; color:var(--text-dim); background:var(--surface-2);
+    padding:10px 12px; border-radius:8px; margin-bottom:16px; line-height:1.6;
+  }
+  .toast{
+    position:fixed; bottom:28px; left:50%; transform:translateX(-50%);
+    background:var(--surface-2); border:1px solid var(--line);
+    padding:10px 18px; border-radius:8px; font-size:13px;
+    z-index:60; opacity:0; transition:opacity .2s;
+  }
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="eyebrow mono">PERSONAL EDIT VAULT</span>
+    <h1>ARCHIVE</h1>
+    <span class="counter" id="counter">読み込み中…</span>
+  </div>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="image">Image</button>
+      <button class="tab-btn" data-tab="video">Video</button>
+    </div>
+    <button class="btn" id="editModeBtn" style="padding:9px 16px; font-size:13px;">🔒 閲覧のみ</button>
+  </div>
+</header>
+
+<main>
+  <div class="person-rail hidden" id="personRail"></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty hidden" id="emptyState">
+    <div class="display">まだ何も登録されていません</div>
+    <div>右下の「＋ 追加」から編集した画像・動画を登録しましょう</div>
+  </div>
+</main>
+
+<button class="fab hidden" id="addFab">＋ 追加</button>
+
+<!-- Preview Modal -->
+<div class="overlay hidden" id="previewOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="previewTitle">タイトル</h2>
+      <button class="close-btn" id="previewClose">✕</button>
+    </div>
+    <div class="modal-body" id="previewBody"></div>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div class="overlay hidden" id="addOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>新しく追加</h2>
+      <button class="close-btn" id="addClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="note">このサイトはURL経由でファイルを表示・保存します。Google Driveなどにアップロードした後、共有設定を「リンクを知っている全員」にして、そのURLをここに貼り付けてください。</div>
+      <div class="field">
+        <label>タイトル</label>
+        <input type="text" id="f_title" placeholder="例：ヒカキン 空耳ver">
+      </div>
+      <div class="field">
+        <label>種類</label>
+        <select id="f_type">
+          <option value="video">動画</option>
+          <option value="image">画像</option>
+        </select>
+      </div>
+      <div class="field" id="personField">
+        <label>人物名</label>
+        <input type="text" id="f_person" placeholder="例：ヒカキン">
+      </div>
+      <div class="field">
+        <label>ファイルURL（プレビュー・ダウンロード用）</label>
+        <input type="text" id="f_url" placeholder="https://...">
+        <div class="field-hint">画像は直接表示、動画はそのままプレイヤーで再生されます</div>
+      </div>
+      <div class="field">
+        <label>サムネイルURL（画像の場合は任意）</label>
+        <input type="text" id="f_thumb" placeholder="空欄なら本体を使用">
+      </div>
+      <div class="form-actions">
+        <button class="btn primary" id="saveBtn">保存する</button>
+        <button class="btn" id="cancelBtn">キャンセル</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Passcode Modal -->
+<div class="overlay hidden" id="pinOverlay">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-header">
+      <h2 id="pinModalTitle">パスコード</h2>
+      <button class="close-btn" id="pinClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="pinModalDesc" style="font-size:13px; color:var(--text-dim); margin-bottom:14px; line-height:1.6;"></p>
+      <div class="field">
+        <input type="password" id="pinInput" placeholder="パスコード">
+      </div>
+      <div class="form-actions">
+        <button class="btn primary" id="pinSubmit">OK</button>
+        <button class="btn" id="pinCancel">キャンセル</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div class="overlay hidden" id="confirmOverlay">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-header">
+      <h2>確認</h2>
+    </div>
+    <div class="modal-body">
+      <p id="confirmMsg" style="font-size:14px; margin-bottom:18px; line-height:1.6;"></p>
+      <div class="form-actions">
+        <button class="btn danger" id="confirmYes">削除する</button>
+        <button class="btn" id="confirmNo">キャンセル</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function safeErr(e){
+  try{
+    if(!e) return 'unknown error';
+    if(typeof e === 'string') return e;
+    if(e.message) return String(e.message);
+    if(e.error_description) return String(e.error_description);
+    return JSON.stringify(e, Object.getOwnPropertyNames(e)).slice(0, 300);
+  }catch(_){
+    return 'unknown error';
+  }
+}
+window.addEventListener('error', (e) => { console.error('error:', safeErr(e.error || e.message)); e.preventDefault && e.preventDefault(); });
+window.addEventListener('unhandledrejection', (e) => { console.error('unhandledrejection:', safeErr(e.reason)); e.preventDefault && e.preventDefault(); });
+
+const SUPABASE_URL = 'https://borjrxufhueccvwkrlhh.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJvcmpyeHVmaHVlY2N2d2tybGhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ0NTM2NDMsImV4cCI6MjEwMDAyOTY0M30.oh-RUDOCGALLs-TR-VLzegKEYBFMvVZRva90D5WWrho';
+let sbClient;
+if(!window.__sbClient){
+  window.__sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+sbClient = window.__sbClient;
+
+const STORAGE_KEY = 'archive-items';
+const PIN_KEY = 'archive-edit-pin';
+let items = [];
+let currentTab = 'image';
+let currentPerson = 'all';
+let isEditMode = false;
+
+function updateEditUI(){
+  const btn = document.getElementById('editModeBtn');
+  const fab = document.getElementById('addFab');
+  if(isEditMode){
+    btn.textContent = '✓ 編集モード中';
+    fab.classList.remove('hidden');
+  } else {
+    btn.textContent = '🔒 閲覧のみ';
+    fab.classList.add('hidden');
+  }
+}
+
+const FIXED_PIN = 'Cookie0000';
+
+async function handleEditModeClick(){
+  if(isEditMode){
+    isEditMode = false;
+    updateEditUI();
+    showToast('閲覧のみモードに戻しました');
+    return;
+  }
+
+  const entered = await askPin('パスコードを入力', '編集モードにするにはパスコードを入力してください');
+  if(entered === null) return;
+  if(entered === FIXED_PIN){
+    isEditMode = true;
+    updateEditUI();
+    showToast('編集モードにしました');
+  } else {
+    showToast('パスコードが違います');
+  }
+}
+
+function askPin(title, desc){
+  return new Promise((resolve) => {
+    const overlay = document.getElementById('pinOverlay');
+    const input = document.getElementById('pinInput');
+    document.getElementById('pinModalTitle').textContent = title;
+    document.getElementById('pinModalDesc').textContent = desc;
+    input.value = '';
+    overlay.classList.remove('hidden');
+    setTimeout(() => input.focus(), 50);
+
+    function cleanup(value){
+      overlay.classList.add('hidden');
+      submitBtn.onclick = null;
+      cancelBtn.onclick = null;
+      closeBtn.onclick = null;
+      input.onkeydown = null;
+      resolve(value);
+    }
+    const submitBtn = document.getElementById('pinSubmit');
+    const cancelBtn = document.getElementById('pinCancel');
+    const closeBtn = document.getElementById('pinClose');
+    submitBtn.onclick = () => cleanup(input.value);
+    cancelBtn.onclick = () => cleanup(null);
+    closeBtn.onclick = () => cleanup(null);
+    input.onkeydown = (e) => { if(e.key === 'Enter') cleanup(input.value); };
+  });
+}
+
+function askConfirm(msg){
+  return new Promise((resolve) => {
+    const overlay = document.getElementById('confirmOverlay');
+    document.getElementById('confirmMsg').textContent = msg;
+    overlay.classList.remove('hidden');
+    const yesBtn = document.getElementById('confirmYes');
+    const noBtn = document.getElementById('confirmNo');
+    function cleanup(value){
+      overlay.classList.add('hidden');
+      yesBtn.onclick = null;
+      noBtn.onclick = null;
+      resolve(value);
+    }
+    yesBtn.onclick = () => cleanup(true);
+    noBtn.onclick = () => cleanup(false);
+  });
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+const seedData = [
+  {id:'s1', type:'image', title:'デモ画像サンプル A', person:'', url:'https://picsum.photos/id/237/900/700', thumb:'https://picsum.photos/id/237/500/375', added:Date.now()-400000},
+  {id:'s2', type:'image', title:'デモ画像サンプル B', person:'', url:'https://picsum.photos/id/1025/900/700', thumb:'https://picsum.photos/id/1025/500/375', added:Date.now()-300000},
+  {id:'s3', type:'video', title:'デモ動画サンプル（Aさん）', person:'Aさん', url:'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', thumb:'', added:Date.now()-200000},
+  {id:'s4', type:'video', title:'デモ動画サンプル（Bさん）', person:'Bさん', url:'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4', thumb:'', added:Date.now()-100000},
+];
+
+async function loadItems(){
+  try{
+    const { data, error } = await sbClient
+      .from('items')
+      .select('*')
+      .order('added', { ascending: true });
+    if(error) throw error;
+    items = data || [];
+  }catch(e){
+    console.error('loadItems:', safeErr(e));
+    items = [];
+    showToast('データの読み込みに失敗しました: ' + safeErr(e));
+  }
+  if(items.length === 0){
+    for(const seed of seedData){
+      await addItemRemote(seed);
+    }
+    const { data } = await sbClient.from('items').select('*').order('added', { ascending: true });
+    items = data || [];
+  }
+  render();
+}
+
+async function addItemRemote(item){
+  try{
+    const { error } = await sbClient.from('items').insert(item);
+    if(error){
+      if(error.code === '23505') return true; // 既に存在する場合は無視
+      throw error;
+    }
+    return true;
+  }catch(e){
+    console.error('addItemRemote:', safeErr(e));
+    showToast('保存に失敗しました: ' + safeErr(e));
+    return false;
+  }
+}
+
+async function deleteItemRemote(id){
+  try{
+    const { error } = await sbClient.from('items').delete().eq('id', id);
+    if(error) throw error;
+    return true;
+  }catch(e){
+    console.error('deleteItemRemote:', safeErr(e));
+    showToast('削除に失敗しました: ' + safeErr(e));
+    return false;
+  }
+}
+
+// この環境ではWebSocketによるリアルタイム同期が使えないため、
+// 定期的にデータを取得し直す方式に切り替え
+setInterval(() => { loadItems(); }, 8000);
+
+function render(){
+  document.getElementById('counter').textContent =
+    `VOL.001 — ${items.length} ITEMS INDEXED / SHARED WITH GROUP`;
+
+  const filtered = items.filter(i => i.type === currentTab);
+
+  const personRail = document.getElementById('personRail');
+  if(currentTab === 'video'){
+    const persons = Array.from(new Set(filtered.map(i => i.person).filter(Boolean)));
+    personRail.classList.remove('hidden');
+    personRail.innerHTML = '';
+    const allChip = document.createElement('button');
+    allChip.className = 'person-chip' + (currentPerson === 'all' ? ' active' : '');
+    allChip.textContent = 'すべて';
+    allChip.onclick = () => { currentPerson = 'all'; render(); };
+    personRail.appendChild(allChip);
+    persons.forEach(p => {
+      const chip = document.createElement('button');
+      chip.className = 'person-chip' + (currentPerson === p ? ' active' : '');
+      chip.textContent = p;
+      chip.onclick = () => { currentPerson = p; render(); };
+      personRail.appendChild(chip);
+    });
+  } else {
+    personRail.classList.add('hidden');
+  }
+
+  let list = filtered;
+  if(currentTab === 'video' && currentPerson !== 'all'){
+    list = list.filter(i => i.person === currentPerson);
+  }
+
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('emptyState');
+  grid.innerHTML = '';
+
+  if(list.length === 0){
+    empty.classList.remove('hidden');
+  } else {
+    empty.classList.add('hidden');
+    list.forEach((item, idx) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.tabIndex = 0;
+
+      const thumbSrc = item.thumb || item.url;
+      let thumbEl;
+      if(item.type === 'video' && !item.thumb){
+        thumbEl = `<video src="${escapeAttr(item.url)}" muted preload="metadata" playsinline onloadedmetadata="this.currentTime=Math.min(0.5,(this.duration||1)/2)"></video>`;
+      } else {
+        thumbEl = `<img src="${escapeAttr(thumbSrc)}" alt="${escapeAttr(item.title)}" loading="lazy">`;
+      }
+
+      card.innerHTML = `
+        <div class="thumb-wrap">
+          ${thumbEl}
+          <span class="label-tag ${item.type === 'video' ? 'vid' : ''}">${item.type === 'video' ? 'VID' : 'IMG'}</span>
+          <span class="idx-tag">No.${String(items.indexOf(item)+1).padStart(3,'0')}</span>
+        </div>
+        <div class="card-body">
+          <div class="card-title">${escapeHtml(item.title)}</div>
+          <div class="card-meta">${item.person ? escapeHtml(item.person) + ' / ' : ''}${new Date(item.added).toLocaleDateString('ja-JP')}</div>
+        </div>
+      `;
+      card.onclick = () => openPreview(item);
+      card.onkeydown = (e) => { if(e.key === 'Enter') openPreview(item); };
+      grid.appendChild(card);
+    });
+  }
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escapeAttr(s){ return escapeHtml(s); }
+
+function openPreview(item){
+  document.getElementById('previewTitle').textContent = item.title;
+  const body = document.getElementById('previewBody');
+  const mediaEl = item.type === 'video'
+    ? `<video class="preview-media" src="${escapeAttr(item.url)}" controls autoplay></video>`
+    : `<img class="preview-media" src="${escapeAttr(item.url)}" alt="${escapeAttr(item.title)}">`;
+
+  body.innerHTML = `
+    ${mediaEl}
+    <div class="meta-row">
+      <span>種類：${item.type === 'video' ? '動画' : '画像'}</span>
+      ${item.person ? `<span>人物：${escapeHtml(item.person)}</span>` : ''}
+      <span>追加日：${new Date(item.added).toLocaleDateString('ja-JP')}</span>
+    </div>
+    <div class="action-row">
+      <button class="btn primary" id="downloadBtn">⬇ ダウンロード</button>
+      ${isEditMode ? '<button class="btn danger" id="deleteItemBtn">削除</button>' : ''}
+    </div>
+    <div class="note" style="margin-top:14px; margin-bottom:0;">保存先の設定によっては直接ダウンロードできず、新しいタブで開く場合があります。</div>
+  `;
+
+  document.getElementById('downloadBtn').onclick = () => downloadFile(item.url, item.title, item.type);
+
+  const deleteBtn = document.getElementById('deleteItemBtn');
+  if(deleteBtn){
+    deleteBtn.onclick = async () => {
+      const ok = await askConfirm('この項目を削除しますか？元に戻せません。');
+      if(ok){
+        const success = await deleteItemRemote(item.id);
+        if(success){
+          items = items.filter(i => i.id !== item.id);
+          closePreview();
+          render();
+          showToast('削除しました');
+        }
+      }
+    };
+  }
+
+  document.getElementById('previewOverlay').classList.remove('hidden');
+}
+
+async function downloadFile(url, title, type){
+  showToast('ダウンロード準備中...');
+  try{
+    const resp = await fetch(url);
+    if(!resp.ok) throw new Error('fetch failed');
+    const blob = await resp.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const ext = type === 'video' ? '.mp4' : '.jpg';
+    const safeName = (title || 'download').replace(/[\\/:*?"<>|]/g, '_');
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = safeName.includes('.') ? safeName : safeName + ext;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+  }catch(e){
+    showToast('直接ダウンロードできないため新しいタブで開きます');
+    window.open(url, '_blank');
+  }
+}
+
+function closePreview(){
+  document.getElementById('previewOverlay').classList.add('hidden');
+  document.getElementById('previewBody').innerHTML = '';
+}
+
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTab = btn.dataset.tab;
+    currentPerson = 'all';
+    render();
+  };
+});
+
+// Preview modal close
+document.getElementById('previewClose').onclick = closePreview;
+document.getElementById('previewOverlay').onclick = (e) => {
+  if(e.target.id === 'previewOverlay') closePreview();
+};
+
+// Add modal
+const addOverlay = document.getElementById('addOverlay');
+document.getElementById('addFab').onclick = () => {
+  addOverlay.classList.remove('hidden');
+};
+document.getElementById('addClose').onclick = () => addOverlay.classList.add('hidden');
+document.getElementById('cancelBtn').onclick = () => addOverlay.classList.add('hidden');
+addOverlay.onclick = (e) => { if(e.target.id === 'addOverlay') addOverlay.classList.add('hidden'); };
+
+document.getElementById('f_type').onchange = (e) => {
+  document.getElementById('personField').style.display = e.target.value === 'video' ? 'block' : 'none';
+};
+
+document.getElementById('saveBtn').onclick = async () => {
+  const title = document.getElementById('f_title').value.trim();
+  const type = document.getElementById('f_type').value;
+  const person = document.getElementById('f_person').value.trim();
+  const url = document.getElementById('f_url').value.trim();
+  const thumb = document.getElementById('f_thumb').value.trim();
+
+  if(!title || !url){
+    showToast('タイトルとURLは必須です');
+    return;
+  }
+
+  const newItem = {
+    id: 'item-' + Date.now(),
+    type, title, person, url, thumb,
+    added: Date.now()
+  };
+  const success = await addItemRemote(newItem);
+  if(!success) return;
+  items.push(newItem);
+
+  document.getElementById('f_title').value = '';
+  document.getElementById('f_person').value = '';
+  document.getElementById('f_url').value = '';
+  document.getElementById('f_thumb').value = '';
+  addOverlay.classList.add('hidden');
+
+  currentTab = type;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === type));
+  currentPerson = 'all';
+  render();
+  showToast('追加しました');
+};
+
+document.getElementById('editModeBtn').onclick = handleEditModeClick;
+updateEditUI();
+loadItems();
+</script>
+</body>
+</html>
